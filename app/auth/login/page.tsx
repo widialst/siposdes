@@ -1,8 +1,7 @@
 'use client'
-// app/(auth)/login/page.tsx
-// Halaman Login dengan form validation & rate limit feedback
+// app/auth/login/page.tsx
 
-import { useActionState } from 'react'
+import { useActionState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { loginAction } from './actions'
@@ -10,29 +9,38 @@ import type { ActionResult } from './actions'
 
 const initialState: ActionResult = {}
 
-export default function LoginPage() {
-  const [state, formAction, isPending] = useActionState(loginAction, initialState)
+// Komponen terpisah untuk useSearchParams (wajib dibungkus Suspense)
+function SearchParamsAlerts() {
   const searchParams = useSearchParams()
   const justRegistered = searchParams.get('registered') === 'true'
   const authError = searchParams.get('error')
-
   return (
-    <div className="bg-white rounded-2xl shadow-xl p-8">
-      <h2 className="text-xl font-semibold text-gray-800 mb-6">Masuk ke Akun</h2>
-
-      {/* Alert: baru daftar */}
+    <>
       {justRegistered && (
         <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700">
           ✅ Akun berhasil dibuat! Silakan login.
         </div>
       )}
-
-      {/* Alert: error dari URL (misalnya auth callback gagal) */}
       {authError && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
           ⚠️ Sesi tidak valid. Silakan login kembali.
         </div>
       )}
+    </>
+  )
+}
+
+function LoginForm() {
+  const [state, formAction, isPending] = useActionState(loginAction, initialState)
+
+  return (
+    <div className="bg-white rounded-2xl shadow-xl p-8">
+      <h2 className="text-xl font-semibold text-gray-800 mb-6">Masuk ke Akun</h2>
+
+      {/* Alert dari URL params */}
+      <Suspense fallback={null}>
+        <SearchParamsAlerts />
+      </Suspense>
 
       {/* Alert: error dari Server Action */}
       {state.error && (
@@ -111,10 +119,17 @@ export default function LoginPage() {
         </Link>
       </p>
 
-      {/* Catatan keamanan */}
       <p className="mt-6 text-xs text-center text-gray-400">
-        🔒 Dilindungi enkripsi & rate limiting — maks 5 percobaan per 15 menit
+        🔒 Dilindungi enkripsi &amp; rate limiting — maks 5 percobaan per 15 menit
       </p>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="bg-white rounded-2xl shadow-xl p-8 text-center text-gray-500">Memuat...</div>}>
+      <LoginForm />
+    </Suspense>
   )
 }
